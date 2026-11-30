@@ -13,6 +13,7 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
+import be.jeffcheasey88.codetaskfollower.dto.ProjectTimeDto;
 import be.jeffcheasey88.codetaskfollower.model.Branch;
 import be.jeffcheasey88.codetaskfollower.model.ChronometerPart;
 import be.jeffcheasey88.codetaskfollower.model.Code;
@@ -330,6 +331,15 @@ public class TemporalRepository{
 				param(project.getId())
 		);
 	}
+	
+	public static ProjectTimeDto getProjectTime(int projectId){
+		return select(
+				"SELECT SUM(t.estimateSeconds) as estimate, SUM(c.seconds) as actual, SUM(GREATEST(c.seconds-t.estimateSeconds,0)) as exceed FROM tasks t LEFT JOIN chronometers c ON c.taskId = t.id JOIN ProjectStates ps ON ps.stateId = t.stateId WHERE ps.projectId = ?",
+				r -> new ProjectTimeDto(projectId, r.getInt("estimate"), r.getInt("actual"), r.getInt("exceed")),
+				param(projectId));
+	}
+	
+	
 	
 	public static <T> List<T> listSelect(String sqlRequest, Converter<ResultSet, T> mapper, SqlParam... params){
 		return INSTANCE.selectRequest(sqlRequest, mapper, params);

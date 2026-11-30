@@ -7,7 +7,7 @@ import dev.peerat.framework.dependency.Injection;
 import dev.peerat.mapping.TreasureCache;
 
 @Injection
-public class ChronometerRepository extends IntKeyRepository<Chronometer> {
+public class ChronometerRepository extends IntKeyRepository<Chronometer>{
 	
     @Override
 	public List<Chronometer> findAll(){
@@ -17,6 +17,10 @@ public class ChronometerRepository extends IntKeyRepository<Chronometer> {
     @Override
 	public Chronometer findById(Integer id){
 		return TreasureCache.<Chronometer>selectAll().filter(chrono -> chrono.getId() == id).get();
+	}
+    
+    public Chronometer findByTask(int taskId){
+		return TreasureCache.<Chronometer>selectAll().filter(chrono -> chrono.getTaskId() == taskId).get();
 	}
 
 }

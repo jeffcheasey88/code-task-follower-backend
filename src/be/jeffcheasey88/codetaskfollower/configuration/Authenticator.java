@@ -36,7 +36,8 @@ public class Authenticator extends JwtAuthenticator{
 	public <U extends dev.peerat.framework.auth.User> U getUser(RequestType type, HttpReader reader) throws Exception{
 		String auth = reader.getHeader("Authorization");
 		if(auth == null) return null;
-		if(this.gitTokens.contains(auth)) return (U) new GitRepository(auth);
+		TrickGitTreasure trick = GitRepository::new;
+		if(this.gitTokens.contains(auth)) return (U) trick.create(auth);
 		return super.getUser(type, reader);
 	}
 	
@@ -52,6 +53,10 @@ public class Authenticator extends JwtAuthenticator{
 			return this.token;
 		}
 		
+	}
+	
+	private static interface TrickGitTreasure{
+		GitRepository create(String token);
 	}
 	
 	public static class User extends dev.peerat.framework.auth.User{

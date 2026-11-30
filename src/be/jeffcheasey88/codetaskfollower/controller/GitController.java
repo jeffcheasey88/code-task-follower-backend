@@ -7,15 +7,17 @@ import static dev.peerat.framework.RequestType.PUT;
 import java.util.List;
 import java.util.Random;
 
-import be.jeffcheasey88.codetaskfollower.configuration.Authenticator.GitRepository;
 import be.jeffcheasey88.codetaskfollower.configuration.Authenticator.User;
 import be.jeffcheasey88.codetaskfollower.configuration.ModelBinder.Argument;
+import be.jeffcheasey88.codetaskfollower.dto.GitRepositoryDto;
 import be.jeffcheasey88.codetaskfollower.exception.HttpError;
+import be.jeffcheasey88.codetaskfollower.model.GitRepository;
 import be.jeffcheasey88.codetaskfollower.tmp.GitAccess;
-import be.jeffcheasey88.codetaskfollower.tmp.GitAccess.LightRepository;
+import be.jeffcheasey88.codetaskfollower.tmp.GitAccess.LightAdminRepository;
 import be.jeffcheasey88.codetaskfollower.tmp.GitAccess.Repository;
 import dev.peerat.framework.HttpReader;
 import dev.peerat.framework.dependency.Injection;
+import dev.peerat.framework.json.JsonMap;
 import dev.peerat.framework.routes.Route;
 
 public class GitController{
@@ -76,10 +78,17 @@ public class GitController{
 	record LightRepositoryDto(String url){}
 	
 	@Route(path = "/webhook", type = POST)
-	public void onWebHook(GitRepository repository, HttpReader reader) throws Exception{
-		System.out.println("webhook:");
-		System.out.println(reader.readJson());
-		System.out.println("webhook;");
+	public void onWebHook(be.jeffcheasey88.codetaskfollower.configuration.Authenticator.GitRepository repository, HttpReader reader) throws Exception{
+		if(repository == null || repository.getToken() == null) throw new HttpError(401);
+		
+		JsonMap json = reader.readJson();
+		List<JsonMap> commits = json.get("commits");
+		for(JsonMap commit : commits){
+			String authorName = commit.<JsonMap>get("author").get("name");
+			String commitId = commit.get("id");
+			String message = commit.get("message");
+			gitAccess.commit(authorName, commitId, repository.getToken());
+		}
 	}
 	
 	@Route(path = "/git/repositories/", needLogin = true) // GET /git/repositories/ -> list all (admin)
@@ -89,26 +98,28 @@ public class GitController{
 	}
 	
 	@Route(path = "/git/repositories/(\\d+)", needLogin = true) //GET /git/repositories/<projectId> -> list all from a project (project admin)
-	public List<LightRepository> onProjectListRepositories(User user, @Argument int projectId){
+	public List<LightAdminRepository> onProjectListRepositories(User user, @Argument int projectId){
 		if(!ProjectController.canAdminProject(user, projectId)) throw new HttpError(403);
 		return gitAccess.getRepositories(projectId);
 	}
 	
 	@Route(path = "/git/repositories/", type = POST, needLogin = true)// POST /git/repositories/ -> add git (admin)
-	public LightRepository onAdminAddRepository(User user, LightRepositoryDto repositoryDto){
+	public LightAdminRepository onAdminAddRepository(User user, LightRepositoryDto repositoryDto){
 		if(!user.isAdmin()) throw new HttpError(403);
-		return gitAccess.addGlobalRepository(repositoryDto.url(), randomKey());
+		return gitAccess.addRepository(repositoryDto.url(), randomKey());
 	}
 	
-	@Route(path = "/git/repositories/(\\d+)", type = POST, needLogin = true)// POST /git/repositories/<projectId> -> add to a project (project admin)
-	public LightRepository onAddProjectRepository(User user, @Argument int projectId, LightRepositoryDto repositoryDto){
+	@Route(path = "/git/repositories/(\\d+)/(\\d+)", type = POST, needLogin = true)// POST /git/repositories/<projectId>/<gitId> -> add to a project (project admin)
+	public LightAdminRepository onAddProjectRepository(User user, @Argument int projectId, @Argument(2) GitRepository gitRepository){
 		if(!ProjectController.canAdminProject(user, projectId)) throw new HttpError(403);
-		return gitAccess.addGlobalRepository(repositoryDto.url(), randomKey());
+		gitAccess.addProjectRepository(gitRepository, projectId);
+		return new LightAdminRepository(gitRepository.getId(), gitRepository.getRepo_url(), gitRepository.getRepo_token());
 	}
 	
 	@Route(path = "/git/repositories/access/(\\d+)", type = PUT, needLogin = true)// PUT /git/repositories/access/<repoId>
-	public void onAdminEditRepository(User user){
+	public void onAdminEditRepository(User user, @Argument GitRepository gitRepository, GitRepositoryDto dto){
 		if(!user.isAdmin()) throw new HttpError(403);
+		gitAccess.editRepository(gitRepository, dto);
 	}
 	
 	@Route(path = "/git/repositories/(\\d+)/access/(\\d+)", type = PUT, needLogin = true)// PUT /git/repositories/<projectId>/access/<repoId>
@@ -125,16 +136,16 @@ public class GitController{
 	public void onRemoveProjectRepository(User user){
 		
 	}
-//	
-//	@Route(path = "/git/users/", needLogin = true)// GET /git/users/ -> list all users of the connected users
-//	public void onGetGitUsers(User user){
-//		
-//	}
-//	
-//	@Route(path = "/git/users/(\\d+)", needLogin = true)// GET /git/users/<userId> -> list all users of a selected user
-//	public void onGetGitUsers(User user){
-//		
-//	}
+	
+	@Route(path = "/git/users/", needLogin = true)// GET /git/users/ -> list all users of the connected users
+	public void onGetGitUsers(User user){
+		
+	}
+	
+	@Route(path = "/git/users/(\\d+)", needLogin = true)// GET /git/users/<userId> -> list all users of a selected user
+	public void onGetGitUsersByid(User user, int userId){
+		
+	}
 
 	@Route(path = "/git/users/(\\d+)", type = POST, needLogin = true)// POST /git/users/<userId> -> add a git user to a selected user
 	public void onAddGitUsers(User user){
